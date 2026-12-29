@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turba sanagich</title>
+<meta name="claude:search" content="Turba uchlarini rasmdan yoki jonli kameradan avtomatik sanaydigan sahifa. Bog'lam rasmini tanlaysiz yoki kamerani yoqasiz, dastur har bir turbani yashil doira va raqam bilan belgilab, umumiy sonini katta qilib ko'rsatadi. Xato bo'lsa, rasmga bosib turbani qo'shish yoki olib tashlash mumkin. Quvur, truba, pipe counter.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef6f1);--em:#00a86b;--pk:light-dark(#ffd6e0,#3a1f27);--mut:light-dark(#5b5b5b,#9fb3a8);--line:light-dark(#0b0b0b,#2b4a3b);--panel:light-dark(#f3faf6,#0a2418)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--em);color:#fff;padding:14px 16px}
+header div{max-width:1240px;margin:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.05;margin:0;font-weight:800;flex:1}
+#count{font-weight:800;font-size:clamp(44px,10vw,84px);line-height:1;background:#fff;color:#0b0b0b;padding:6px 18px;border-radius:6px;min-width:2.2ch;text-align:center}
+#countl{font-size:14px;opacity:.9;width:100%}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 320px}}
+#stage{position:relative;background:#111;border-radius:8px;overflow:hidden;min-height:46vh;display:grid;place-items:center;touch-action:manipulation}
+#stage video,#stage canvas{max-width:100%;max-height:72vh;display:block}
+#stage video{position:absolute;inset:0;margin:auto;width:100%;height:100%;object-fit:contain}
+#ov{position:relative;cursor:crosshair}
+#empty{color:#cfe;text-align:center;padding:24px;max-width:420px}
+#empty svg{width:72px;height:72px;margin-bottom:8px}
+#live{position:absolute;top:10px;left:10px;background:#e6261f;color:#fff;font-weight:600;font-size:13px;padding:3px 10px;border-radius:20px;display:none}
+aside{display:flex;flex-direction:column;gap:14px}
+.box{background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:600 16px "Schibsted Grotesk",sans-serif;min-height:48px;padding:10px 16px;border-radius:6px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;flex:1 1 140px;justify-content:center}
+button.pri,.btn.pri{background:#0b0b0b;color:#fff;border-color:#0b0b0b}
+:root[data-theme=dark] button.pri,:root[data-theme=dark] .btn.pri{background:var(--em);border-color:var(--em)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri,:root:not([data-theme=light]) .btn.pri{background:var(--em);border-color:var(--em)}}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+button svg,.btn svg{width:20px;height:20px;flex:none}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+input[type=range]{width:100%;height:32px;accent-color:var(--em)}
+.hint{font-size:14px;color:var(--mut);margin:4px 0 0}
+#status{font-size:14px;color:var(--mut);min-height:1.5em}
+#bar{height:6px;background:var(--pk);border-radius:3px;overflow:hidden;margin-top:6px}
+#bar i{display:block;height:100%;width:0;background:var(--em);transition:width .2s}
+.seg{display:flex;border:2px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1;min-height:44px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--em);color:#fff}
+ol{margin:0;padding-left:20px;font-size:15px}
+ol li{margin:4px 0}
+.err{background:var(--pk);border-color:#e6261f}
+@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00a86b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Turba sanagich">
+</head>
+<body>
+<header><div>
+  <h1>Turba sanagich</h1>
+  <span id="count" aria-live="polite">0</span>
+  <button id="install" hidden style="flex:0 1 auto;background:#fff;color:#0b0b0b;border-color:#fff">O'rnatish</button>
+  <span id="countl">ta turba topildi</span>
+</div></header>
+<main>
+  <section>
+    <div id="stage">
+      <div id="empty">
+        <svg viewBox="0 0 72 72" fill="none" stroke="#00a86b" stroke-width="3"><circle cx="20" cy="22" r="11"/><circle cx="44" cy="22" r="11"/><circle cx="32" cy="43" r="11"/><circle cx="56" cy="43" r="11"/><circle cx="8" cy="43" r="0"/><circle cx="20" cy="22" r="5" fill="#00a86b"/><circle cx="44" cy="22" r="5" fill="#00a86b"/><circle cx="32" cy="43" r="5" fill="#00a86b"/><circle cx="56" cy="43" r="5" fill="#00a86b"/></svg>
+        <div>Turbalar uchini oldidan rasmga oling yoki kamerani yoqing</div>
+      </div>
+      <video id="vid" playsinline muted hidden></video>
+      <canvas id="ov" hidden></canvas>
+      <span id="live">JONLI</span>
+    </div>
+    <div id="status">Dastur ishga tushmoqda...</div>
+    <div id="bar" hidden><i></i></div>
+  </section>
+  <aside>
+    <div class="box">
+      <div class="row">
+        <label class="btn pri" id="shotL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>Suratga olish<input type="file" id="shot" accept="image/*" capture="environment"></label>
+        <label class="btn" id="pickL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>Rasm tanlash<input type="file" id="pick" accept="image/*"></label>
+        <button id="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><span>Kamerani yoqish</span></button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="snap" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>To'xtatib sanash</button>
+      </div>
+    </div>
+    <div class="box">
+      <label>Qo'lda tuzatish</label>
+      <p class="hint" style="margin-top:0">Topilmagan turbaga bossangiz qo'shiladi, noto'g'ri belgilangan doiraga bossangiz o'chadi.</p>
+      <div class="row" style="margin-top:8px">
+        <button id="undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>Bekor qilish</button>
+        <button id="redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0115-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Qayta sanash</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="zin" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M11 8v6M8 11h6"/></svg>Kattalashtirish</button>
+        <button id="zout" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5M8 11h6"/></svg>Kichraytirish</button>
+      </div>
+      <p class="hint">Turbalar mayda bo'lsa, rasmni kattalashtirib tuzating.</p>
+    </div>
+    <div class="box">
+      <label for="sens">Sezgirlik: <span id="sensV">50</span>%</label>
+      <input type="range" id="sens" min="0" max="100" value="50">
+      <p class="hint">Turbalar tushib qolsa oshiring, ortiqcha doiralar chiqsa kamaytiring.</p>
+      <label for="size" style="margin-top:10px">Turba o'lchami: <span id="sizeV">avtomatik</span></label>
+      <input type="range" id="size" min="0" max="100" value="0">
+      <p class="hint">0 = avtomatik. Avtomatik noto'g'ri bo'lsa, doiralar turba uchiga mos kelguncha suring.</p>
+    </div>
+    <div class="box">
+      <label>Yaxshi natija uchun</label>
+      <ol>
+        <li>Turbalarga to'g'ridan-to'g'ri, uchi tomondan qarab oling.</li>
+        <li>Bog'lam butunlay kadrga sig'sin, atrofida ortiqcha narsa kam bo'lsin.</li>
+        <li>Yorug' joyda, soya tushmasdan oling.</li>
+        <li>Natijani ko'z bilan tekshiring va kerak bo'lsa bosib tuzating.</li>
+      </ol>
+    </div>
+  </aside>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const st=$('status'),bar=$('bar').firstElementChild,ov=$('ov'),ctx=ov.getContext('2d'),vid=$('vid');
+let liveR=null,liveN=0,worker=null,ready=false,busy=false,reqId=0,img=null,imgData=null,circles=[],autoR=null,hist=[],stream=null,liveTimer=null,mode='none';
+const sens=()=>$('sens').value/100;
+function sizeR(){const v=+$('size').value;if(!v||!img)return null;const m=Math.max(img.width,img.height);return m*(0.006+v/100*0.12)}
+function setCount(n){$('count').textContent=n}
+function status(t,err){st.textContent=t;st.style.color=err?'#e6261f':''}
+
+// Hisoblash oqimini ishga tushirish
+function boot(){
+  worker=new Worker('worker.js');
+  worker.onmessage=e=>{
+    const d=e.data;
+    if(d.type==='ready'){ready=true;bar.parentElement.hidden=true;status('Tayyor. Rasm tanlang yoki kamerani yoqing.');if(img&&mode==='still')run()}
+    else if(d.type==='result'){busy=false;if(d.id!==reqId)return;
+      if(d.error){status('Xato: '+d.error,true);return}
+      autoR=d.r;
+      if(mode==='live'){liveR=d.r;circles=d.circles.map(c=>({x:c[0]*liveScale,y:c[1]*liveScale,r:c[2]*liveScale}));drawLive()}
+      else if(mode==='still'){circles=d.circles.map(c=>({x:c[0],y:c[1],r:c[2]}));hist=[];draw();
+        status(circles.length?'Sanash tugadi. Tekshirib, kerak bo\'lsa rasmga bosib tuzating.':'Turba topilmadi. Turba o\'lchamini qo\'lda tanlab ko\'ring.')}
+      setCount(circles.length);$('undo').disabled=!hist.length}
+  };
+  worker.onerror=e=>{status('Dastur ishga tushmadi: '+(e.message||'brauzer qo\'llamaydi'),true)};
+}
+boot();
+
+function send(data,opt){if(!ready||busy)return false;busy=true;reqId++;worker.postMessage({id:reqId,img:data,opt});return true}
+function run(){
+  if(!img)return;
+  if(!ready){status('Dastur hali yuklanmoqda, biroz kuting...');return}
+  status('Sanalmoqda... katta rasmda 10-20 soniya ketishi mumkin.');busy=false;
+  send(imgData,{sens:sens(),r:sizeR()});
+}
+
+// Natijani chizish
+function lw(){return Math.max(2,Math.max(ov.width,ov.height)/450)}
+function drawMarks(list){
+  const w=lw();ctx.lineWidth=w;
+  ctx.font='700 '+Math.max(11,(list[0]?.r||12)*0.7)+'px "Schibsted Grotesk",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  list.forEach((c,i)=>{
+    ctx.strokeStyle=c.m?'#ffb400':'#00e08a';ctx.beginPath();ctx.arc(c.x,c.y,c.r*0.92,0,7);ctx.stroke();
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.beginPath();ctx.arc(c.x,c.y,c.r*0.5,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillText(i+1,c.x,c.y);
+  });
+}
+function draw(){ctx.drawImage(img,0,0);drawMarks(circles)}
+
+// Rasm tanlash
+$('shot').onchange=e=>$('pick').onchange(e);
+$('pick').onchange=e=>{const f=e.target.files[0];if(!f)return;stopCam();
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const m=Math.max(im.width,im.height),s=Math.min(1,2400/m);
+    const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    setStill(c)};
+  im.onerror=()=>status('Rasmni ochib bo\'lmadi',true);
+  im.src=u;e.target.value=''};
+// Kattalashtirish (qo'lda tuzatish uchun)
+let zoom=1;
+function applyZoom(){
+  const st2=$('stage');
+  if(zoom===1||mode!=='still'){zoom=1;ov.style.maxWidth='';ov.style.maxHeight='';ov.style.width='';st2.style.overflow='';st2.style.placeItems='';st2.style.maxHeight=''}
+  else{ov.style.maxWidth='none';ov.style.maxHeight='none';ov.style.width=(st2.clientWidth*zoom)+'px';st2.style.overflow='auto';st2.style.placeItems='start';st2.style.maxHeight='72vh'}
+  $('zout').disabled=zoom===1||mode!=='still';$('zin').disabled=zoom>=4||mode!=='still'}
+$('zin').onclick=()=>{const st2=$('stage'),cx=(st2.scrollLeft+st2.clientWidth/2)/st2.scrollWidth,cy=(st2.scrollTop+st2.clientHeight/2)/st2.scrollHeight;zoom=Math.min(4,zoom*2);applyZoom();st2.scrollLeft=cx*st2.scrollWidth-st2.clientWidth/2;st2.scrollTop=cy*st2.scrollHeight-st2.clientHeight/2};
+$('zout').onclick=()=>{zoom=Math.max(1,zoom/2);applyZoom()};
+function setStill(c){
+  img=c;imgData=c.getContext('2d').getImageData(0,0,c.width,c.height);mode='still';
+  ov.width=c.width;ov.height=c.height;ov.hidden=false;vid.hidden=true;$('empty').hidden=true;$('live').style.display='none';
+  circles=[];hist=[];ctx.drawImage(img,0,0);$('redo').disabled=false;zoom=1;applyZoom();run()}
+
+// Qo'lda tuzatish
+ov.addEventListener('click',e=>{
+  if(mode!=='still')return;
+  const b=ov.getBoundingClientRect(),x=(e.clientX-b.left)*ov.width/b.width,y=(e.clientY-b.top)*ov.height/b.height;
+  hist.push(circles.map(c=>({...c})));
+  const i=circles.findIndex(c=>(c.x-x)**2+(c.y-y)**2<(c.r*0.9)**2);
+  if(i>=0)circles.splice(i,1);
+  else{const r=sizeR()||autoR||(circles.length?circles.reduce((a,c)=>a+c.r,0)/circles.length:Math.max(ov.width,ov.height)/40);circles.push({x,y,r,m:1})}
+  draw();setCount(circles.length);$('undo').disabled=false;
+  status('Qo\'lda tuzatildi. Jami: '+circles.length+' ta.')});
+$('undo').onclick=()=>{if(!hist.length)return;circles=hist.pop();draw();setCount(circles.length);$('undo').disabled=!hist.length};
+$('redo').onclick=()=>{if(mode==='still')run()};
+let tm;
+$('sens').oninput=()=>{$('sensV').textContent=$('sens').value;clearTimeout(tm);tm=setTimeout(()=>{if(mode==='still')run()},350)};
+$('size').oninput=()=>{const r=sizeR();$('sizeV').textContent=r?Math.round(r*2)+' px':'avtomatik';
+  if(mode==='still'&&r){ctx.drawImage(img,0,0);ctx.strokeStyle='#ffb400';ctx.lineWidth=lw();ctx.beginPath();ctx.arc(ov.width/2,ov.height/2,r,0,7);ctx.stroke()}
+  clearTimeout(tm);tm=setTimeout(()=>{if(mode==='still')run()},500)};
+
+// Jonli kamera
+let liveScale=1;const grab=document.createElement('canvas');
+async function startCam(){
+  try{
+    if(!navigator.mediaDevices)throw {name:'NotAllowedError'};
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  }catch(e){
+    status(e&&e.name==='NotFoundError'?'Kamera topilmadi. "Suratga olish" yoki "Rasm tanlash" tugmasini bosing.':'Jonli kamera bu yerda ochilmadi. "Suratga olish" tugmasini bosing: u telefon kamerasini ochadi.',true);
+    return}
+  vid.srcObject=stream;await vid.play();mode='live';liveR=null;liveN=0;circles=[];
+  vid.hidden=false;ov.hidden=false;$('empty').hidden=true;$('live').style.display='block';$('snap').hidden=false;$('redo').disabled=true;
+  $('cam').lastElementChild.textContent='Kamerani o\'chirish';
+  ov.style.position='absolute';ov.style.inset='0';ov.style.margin='auto';ov.style.pointerEvents='none';
+  status('Kamerani turbalar uchiga qarating. Son tepada chiqadi.');
+  liveTimer=setInterval(tick,150)}
+function tick(){
+  if(!ready||busy||!vid.videoWidth)return;
+  const vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(1,1280/Math.max(vw,vh));
+  grab.width=Math.round(vw*s);grab.height=Math.round(vh*s);
+  const g=grab.getContext('2d',{willReadFrequently:true});g.drawImage(vid,0,0,grab.width,grab.height);
+  // overlay o'lchami videoning ekrandagi o'lchamiga mos
+  const b=$('stage').getBoundingClientRect(),k=Math.min(b.width/vw,b.height/vh);
+  ov.width=Math.round(vw*k);ov.height=Math.round(vh*k);ov.style.width=ov.width+'px';ov.style.height=ov.height+'px';
+  liveScale=ov.width/grab.width;
+  // radius har 12-kadrda qayta baholanadi, qolganida oldingisi ishlatiladi (tezlik uchun)
+  let r=+$('size').value?(Math.max(grab.width,grab.height)*(0.006+$('size').value/100*0.12)):null;
+  if(!r&&liveR&&(liveN++%12))r=liveR;
+  send(g.getImageData(0,0,grab.width,grab.height),{sens:sens(),r,maxSide:720})}
+function drawLive(){ctx.clearRect(0,0,ov.width,ov.height);drawMarks(circles)}
+function stopCam(){
+  zoom=1;
+  clearInterval(liveTimer);liveTimer=null;
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  vid.hidden=true;$('live').style.display='none';$('snap').hidden=true;
+  ov.style.position='';ov.style.inset='';ov.style.margin='';ov.style.pointerEvents='';ov.style.width='';ov.style.height='';
+  $('cam').lastElementChild.textContent='Kamerani yoqish';
+  if(mode==='live'){mode='none';ov.hidden=true;$('empty').hidden=false;setCount(0)}}
+$('cam').onclick=()=>stream?stopCam():startCam();
+$('snap').onclick=()=>{
+  if(!vid.videoWidth)return;
+  const c=document.createElement('canvas'),vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(1,2400/Math.max(vw,vh));
+  c.width=Math.round(vw*s);c.height=Math.round(vh*s);c.getContext('2d').drawImage(vid,0,0,c.width,c.height);
+  stopCam();setStill(c)};
+// Bosh ekranga o'rnatish va internetsiz ishlash (faqat saytdan ochilganda)
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/claude\.ai|claudeusercontent/.test(location.host)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+let inst=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!inst)return;inst.prompt();await inst.userChoice;inst=null;$('install').hidden=true};
+addEventListener('appinstalled',()=>{$('install').hidden=true;status('Dastur bosh ekranga o\'rnatildi.')});
+}
+</script>
+</body>
+</html>
